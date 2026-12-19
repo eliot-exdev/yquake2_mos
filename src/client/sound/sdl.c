@@ -1538,11 +1538,11 @@ SDL_BackendInit(void)
 	if (strcmp(s_sdldriver->string, "auto") != 0)
 	{
 		snprintf(reqdriver, sizeof(reqdriver), "%s=%s", "SDL_AUDIODRIVER", s_sdldriver->string);
-		if (putenv(reqdriver))
-		{
-			Com_Printf("%s: putenv is failed: %s\n",
-				__func__, strerror(errno));
-		}
+		// if (putenv(reqdriver))
+		// {
+		// 	Com_Printf("%s: putenv is failed: %s\n",
+		// 		__func__, strerror(errno));
+		// }
 	}
 
 	Com_Printf("Starting SDL audio callback.\n");

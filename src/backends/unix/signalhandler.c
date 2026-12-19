@@ -30,6 +30,7 @@
 
 #include "../../common/header/common.h"
 
+#undef HAVE_EXECINFO
 #if defined(HAVE_EXECINFO)
 #include <execinfo.h>
 

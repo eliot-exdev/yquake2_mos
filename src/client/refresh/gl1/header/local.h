@@ -45,6 +45,15 @@
 #endif
 #endif
 
+/* Minimum OpenGL version. MorphOS' TinyGL reports 1.2, but
+   provides everything we need either as extension or not at
+   all (and the renderer checks for it). */
+#ifdef __MORPHOS__
+#define GL1_MIN_MINOR_VERSION 2
+#else
+#define GL1_MIN_MINOR_VERSION 4
+#endif
+
 #define MAX_LIGHTMAPS 128
 #define MAX_LIGHTMAP_COPIES 3	// Meant for tile / deferred rendering platforms
 #define MAX_SCRAPS_NOLERP 2

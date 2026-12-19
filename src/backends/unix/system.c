@@ -48,8 +48,10 @@
 #include "../../common/header/common.h"
 #include "../../common/header/glob.h"
 
+#ifndef YQ2_STATIC_GAME
 // Pointer to game library
 static void *game_library;
+#endif
 
 // Evil hack to determine if stdin is available
 qboolean stdin_active = true;
@@ -356,7 +358,7 @@ Sys_FindFirst(const char *path, unsigned musthave, unsigned canhave)
 	{
 		if (!*findpattern || glob_match(findpattern, d->d_name))
 		{
-			if ((strcmp(d->d_name, ".") != 0) && (strcmp(d->d_name, "..") != 0))
+			if ((strcmp(d->d_name, "") != 0) && (strcmp(d->d_name, "..") != 0))
 			{
 				Com_sprintf(findpath, sizeof(findpath), "%s/%s", findbase,
 					d->d_name);
@@ -382,7 +384,7 @@ Sys_FindNext(unsigned musthave, unsigned canhave)
 	{
 		if (!*findpattern || glob_match(findpattern, d->d_name))
 		{
-			if ((strcmp(d->d_name, ".") != 0) && (strcmp(d->d_name, "..") != 0))
+			if ((strcmp(d->d_name, "") != 0) && (strcmp(d->d_name, "..") != 0))
 			{
 				Com_sprintf(findpath, sizeof(findpath), "%s/%s", findbase, d->d_name);
 				return findpath;
@@ -406,6 +408,33 @@ Sys_FindClose(void)
 
 /* ================================================================ */
 
+#ifdef YQ2_STATIC_GAME
+/* The game is linked into the executable. */
+void *GetGameAPI(void *parms);
+
+static qboolean game_loaded = false;
+
+void
+Sys_UnloadGame(void)
+{
+	game_loaded = false;
+}
+
+void *
+Sys_GetGameAPI(void *parms)
+{
+	if (game_loaded)
+	{
+		Com_Error(ERR_FATAL, "%s without Sys_UnloadingGame", __func__);
+		return NULL;
+	}
+
+	Com_Printf("Using static game library\n");
+	game_loaded = true;
+
+	return GetGameAPI(parms);
+}
+#else
 void
 Sys_UnloadGame(void)
 {
@@ -508,6 +537,7 @@ Sys_GetGameAPI(void *parms)
 
 	return GetGameAPI(parms);
 }
+#endif
 
 /* ================================================================ */
 
@@ -703,7 +733,8 @@ Sys_LoadLibrary(const char *path, const char *sym, void **handle)
 #ifdef USE_SANITIZER
 	module = dlopen(path, RTLD_LAZY | RTLD_NODELETE);
 #else
-	module = dlopen(path, RTLD_LAZY);
+	module = dlopen(path, RTLD_NOW);
+	printf("%s\n", dlerror());
 #endif
 
 	if (!module)

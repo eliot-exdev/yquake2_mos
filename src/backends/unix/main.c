@@ -39,6 +39,56 @@
 void registerHandler(void);
 void setCustomCfgDir(const char* dir);
 
+#ifdef __MORPHOS__
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+#include <errno.h>
+#include <proto/dos.h>
+
+#define VERSION "yquake2_mos " YQ2VERSION " (18.12.2026)"
+unsigned char versiontag[] = "\0$VER: " VERSION;
+
+/* Minimum stack size, the startup code enlarges the stack if
+   needed. The default (4 KB) is far too small: The GL1 renderer
+   alone keeps ~320 KB on the stack in R_Upload32() and ~300 KB
+   when drawing cinematics. Match the usual 8 MB on Linux. */
+unsigned long __stack = 8 * 1024 * 1024;
+
+char *realpath(const char *path, char *resolved_path) {
+	if (!path) {
+		errno = EINVAL;
+		return NULL;
+	}
+
+	// Lock the path (works for both files and directories, resolves assigns/links)
+	BPTR lock = Lock((CONST_STRPTR)path, ACCESS_READ);
+	if (!lock) {
+		errno = ENOENT;
+		return NULL;
+	}
+
+	char *out = resolved_path ? resolved_path : (char *)malloc(PATH_MAX);
+	if (!out) {
+		UnLock(lock);
+		errno = ENOMEM;
+		return NULL;
+	}
+
+	// Extract the full canonical volume path from the lock
+	BOOL ok = NameFromLock(lock, (STRPTR)out, PATH_MAX);
+	UnLock(lock);
+
+	if (!ok) {
+		if (!resolved_path) free(out);
+		errno = ENAMETOOLONG;
+		return NULL;
+	}
+
+	return out;
+}
+#endif
+
 int
 main(int argc, char **argv)
 {
@@ -136,7 +186,7 @@ main(int argc, char **argv)
 	}
 
 	// enforce C locale
-	setenv("LC_ALL", "C", 1);
+	// setenv("LC_ALL", "C", 1);
 
 	/// Do not delay reads on stdin
 	if (fcntl(fileno(stdin), F_SETFL, fcntl(fileno(stdin), F_GETFL, NULL) | FNDELAY))

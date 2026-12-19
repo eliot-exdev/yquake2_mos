@@ -1550,10 +1550,10 @@ RI_Init(void)
 	sscanf(gl_config.version_string, "%d.%d", &gl_config.major_version, &gl_config.minor_version);
 
 	if ( refresher == rf_opengl14 &&
-		gl_config.major_version == 1 && gl_config.minor_version < 4 )
+		gl_config.major_version == 1 && gl_config.minor_version < GL1_MIN_MINOR_VERSION )
 	{
 		QGL_Shutdown();
-		Com_Printf("Support for OpenGL 1.4 is not available\n");
+		Com_Printf("Support for OpenGL 1.%d is not available\n", GL1_MIN_MINOR_VERSION);
 
 		return false;
 	}
@@ -1586,7 +1586,14 @@ RI_Init(void)
 
 	gl_config.pointparameters = false;
 
+#ifdef __MORPHOS__
+	/* TinyGL advertises point parameters, but ignores the distance
+	   attenuation and draws the particles as big, flat colored
+	   squares. Always use the textured triangles instead. */
+	if (false)
+#else
 	if (gl1_pointparameters->value)
+#endif
 	{
 		if (qglPointParameterf && qglPointParameterfv)
 		{
@@ -1659,7 +1666,12 @@ RI_Init(void)
 	/* Non power of two textures */
 	Com_Printf(" - Non power of two textures: ");
 
-	if (strstr(gl_config.extensions_string, GLEXTENSION_NPOT))
+	/* The NPOT upload path relies on GL_GENERATE_MIPMAP,
+	   core since 1.4, before that GL_SGIS_generate_mipmap. */
+	if (strstr(gl_config.extensions_string, GLEXTENSION_NPOT) &&
+		(refresher == rf_opengles10 ||
+		 gl_config.major_version > 1 || gl_config.minor_version >= 4 ||
+		 strstr(gl_config.extensions_string, "GL_SGIS_generate_mipmap")))
 	{
 		gl_config.npottextures = true;
 		Com_Printf("Okay\n");
@@ -2119,8 +2131,14 @@ RI_EndWorldRenderpass( void )
 	return true;
 }
 
+#ifdef YQ2_STATIC_REF
+/* Linked into the executable, needs a unique name. */
+refexport_t
+GetRefAPI_gl1(refimport_t imp)
+#else
 Q2_DLL_EXPORTED refexport_t
 GetRefAPI(refimport_t imp)
+#endif
 {
 	refexport_t re = {0};
 

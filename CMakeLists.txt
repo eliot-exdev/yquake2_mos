@@ -45,7 +45,7 @@ else() # GCC/clang/mingw
 #  -fno-strict-aliasing -> Quake 2 is far away from strict aliasing
 #  -fwrapv              -> Make signed integer overflows defined
 #  -fvisibility=hidden	-> Force defaultsymbol visibility to hidden
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -fno-strict-aliasing -fwrapv -fvisibility=hidden")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -fno-strict-aliasing -fwrapv")
 
 # Use -O2 as maximum optimization level. -O3 has its problems with yquake2.
 string(REPLACE "-O3" "-O2" CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}")
@@ -61,16 +61,16 @@ elseif (${CMAKE_C_COMPILER_ID} STREQUAL "GNU")
 endif()
 
 # Compilation time options.
-option(CURL_SUPPORT "cURL support" ON)
-option(OPENAL_SUPPORT "OpenAL support" ON)
+option(CURL_SUPPORT "cURL support" OFF)
+option(OPENAL_SUPPORT "OpenAL support" OFF)
 option(SYSTEMWIDE_SUPPORT "Enable systemwide installation of game assets" OFF)
-option(SDL3_SUPPORT "Build against SDL 3 instead of SDL2" ON)
+option(SDL3_SUPPORT "Build against SDL 3 instead of SDL2" OFF)
 option(GL1_RENDERER "Build the GL1 renderer" ON)
-option(GL3_RENDERER "Build the GL3 renderer" ON)
+option(GL3_RENDERER "Build the GL3 renderer" OFF)
 option(GLES1_RENDERER "Build the GLES1 renderer" OFF)
-option(GLES3_RENDERER "Build the GLES3 renderer" ON)
+option(GLES3_RENDERER "Build the GLES3 renderer" OFF)
 option(SOFT_RENDERER "Build the software renderer" ON)
-option(XDG_SUPPORT "Use XDG Directories to store user data" ON)
+option(XDG_SUPPORT "Use XDG Directories to store user data" OFF)
 
 set(SYSTEMDIR "" CACHE STRING "Override the system default directory")
 
@@ -198,9 +198,9 @@ endif()
 if(GL1_RENDERER)
      # We need an OpenGL implementation.
      set(OpenGL_GL_PREFERENCE GLVND)
-     find_package(OpenGL REQUIRED)
-     list(APPEND yquake2IncludeDirectories ${OPENGL_INCLUDE_DIR})
-     list(APPEND yquake2OpenGLLinkerFlags ${OPENGL_LIBRARIES})
+#     find_package(OpenGL REQUIRED)
+#     list(APPEND yquake2IncludeDirectories ${OPENGL_INCLUDE_DIR})
+#     list(APPEND yquake2OpenGLLinkerFlags ${OPENGL_LIBRARIES})
 endif()
 
 # XDG Support for user data
@@ -264,7 +264,8 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
 	endif()
 else()
 	if (NOT ${CMAKE_SYSTEM_NAME} MATCHES "Haiku")
-		list(APPEND yquake2LinkerFlags "-rdynamic")
+#		list(APPEND yquake2LinkerFlags "-rdynamic")
+	
 	else()
 		list(APPEND yquake2LinkerFlags "-lnetwork")
                 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -274,9 +275,9 @@ else()
 	endif()
 endif()
 
-if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin" AND NOT ${CMAKE_SYSTEM_NAME} MATCHES "OpenBSD" AND NOT WIN32)
-	list(APPEND yquake2LinkerFlags "-Wl,--no-undefined")
-endif()
+#if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin" AND NOT ${CMAKE_SYSTEM_NAME} MATCHES "OpenBSD" AND NOT WIN32)
+#	list(APPEND yquake2LinkerFlags "-Wl,--no-undefined")
+#endif()
 
 # With all of those libraries and user defined paths
 # added, lets give them to the compiler and linker.
@@ -756,13 +757,16 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
 	add_executable(quake2 WIN32 ${Wrapper-Source})
 	set_target_properties(quake2 PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release)
 else()
-	add_executable(quake2 ${Client-Source} ${Client-SDL-Source} ${Client-Header}
+	add_executable(yquake2_mos ${Client-Source} ${Client-SDL-Source} ${Client-Header}
 			${Platform-Specific-Source} ${Backends-Generic-Source})
-	set_target_properties(quake2 PROPERTIES
+	set_target_properties(yquake2_mos PROPERTIES
 			RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 			)
-	target_link_libraries(quake2 ${yquake2LinkerFlags} ${yquake2ClientLinkerFlags}
-		${yquake2SDLLinkerFlags} ${yquake2ZLibLinkerFlags})
+	target_link_libraries(yquake2_mos ${yquake2LinkerFlags} ${yquake2ClientLinkerFlags}
+		${yquake2SDLLinkerFlags} ${yquake2ZLibLinkerFlags} GL)
+	target_compile_options(yquake2_mos PRIVATE -Wno-incompatible-pointer-types)
+	target_compile_definitions(yquake2_mos PRIVATE YQ2_STATIC_REF YQ2_STATIC_GAME)
+#	target_link_options(quake2_mos PRIVATE -Wl,--export-dynamic)
 	if(SDL3_SUPPORT)
 		target_link_libraries(quake2 SDL3::SDL3)
 	endif()
@@ -782,12 +786,14 @@ else()
 endif()
 
 # Build the game dynamic library
-add_library(game MODULE ${Game-Source} ${Game-Header})
+add_library(game STATIC ${Game-Source} ${Game-Header})
 set_target_properties(game PROPERTIES
 		PREFIX ""
-		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
+#		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
 		)
 get_property(isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+#target_link_options(game PRIVATE -nostdlib -Wl,-e,0 -Wl,--unresolved-symbols=ignore-all)
+target_compile_options(game PRIVATE -fno-common)
 if(isMultiConfig) # multi-config, like Visual Studio solution
 	set_target_properties(game PROPERTIES
 		LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release/$<CONFIG>/baseq2
@@ -804,15 +810,21 @@ target_link_libraries(game ${yquake2LinkerFlags})
 if(${GL1_RENDERER})
 
 # Build the GL1 dynamic library
-add_library(ref_gl1 MODULE ${GL1-Source} ${GL1-Header} ${REF-Platform-Specific-Source})
+add_library(ref_gl1 STATIC ${GL1-Source} ${GL1-Header} ${REF-Platform-Specific-Source})
 set_target_properties(ref_gl1 PROPERTIES
 		PREFIX ""
 		LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 		RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
-		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
+#		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
 		)
 target_link_libraries(ref_gl1 ${yquake2LinkerFlags} ${yquake2OpenGLLinkerFlags}
 		${yquake2SDLLinkerFlags})
+#target_compile_options(ref_gl1 PRIVATE -fPIC)
+#target_link_options(ref_gl1 PRIVATE -nostdlib -Wl,-e,0 -Wl,--unresolved-symbols=ignore-all)
+target_compile_definitions(ref_gl1 PRIVATE YQ2_STATIC_REF)
+# Turn tentative definitions into real ones, otherwise they can't be
+# localized and get merged with the other renderer and the client.
+target_compile_options(ref_gl1 PRIVATE -fno-common)
 if(SDL3_SUPPORT)
 	target_link_libraries(ref_gl1 SDL3::SDL3)
 endif()
@@ -860,30 +872,58 @@ endif()
 if(${SOFT_RENDERER})
 
 # Build the soft renderer dynamic library
-add_library(ref_soft MODULE ${SOFT-Source} ${SOFT-Header} ${REF-Platform-Specific-Source})
+add_library(ref_soft STATIC ${SOFT-Source} ${SOFT-Header} ${REF-Platform-Specific-Source})
 set_target_properties(ref_soft PROPERTIES
 		PREFIX ""
 		LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 		RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
-		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
+#		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
 		)
 target_link_libraries(ref_soft ${yquake2LinkerFlags} ${yquake2SDLLinkerFlags})
+#target_link_options(ref_soft PRIVATE -nostdlib -Wl,-e,0 -Wl,--unresolved-symbols=ignore-all)
+target_compile_definitions(ref_soft PRIVATE YQ2_STATIC_REF)
+# Turn tentative definitions into real ones, otherwise they can't be
+# localized and get merged with the other renderer and the client.
+target_compile_options(ref_soft PRIVATE -fno-common)
+#target_compile_options(ref_soft PRIVATE -fPIC)
 if(SDL3_SUPPORT)
 	target_link_libraries(ref_soft SDL3::SDL3)
 endif()
 
 endif()
 
+# Link the game and the renderers statically into yquake2_mos. Each archive
+# is prelinked into a single relocatable object and every symbol except its
+# entry point is made local. This mimics the isolation of a shared library:
+# the private copies of shared code (stb, files/*.c, shared.c, ...) can't
+# collide with each other or the client.
+function(yq2_link_static_module lib entry)
+	set(obj ${CMAKE_BINARY_DIR}/${lib}_static.o)
+	add_custom_command(OUTPUT ${obj}
+		COMMAND ${CMAKE_C_COMPILER} -r -nostdlib -o ${obj}.tmp
+			-Wl,--whole-archive $<TARGET_FILE:${lib}> -Wl,--no-whole-archive
+		COMMAND ${CMAKE_OBJCOPY} --keep-global-symbol=${entry} ${obj}.tmp ${obj}
+		COMMAND ${CMAKE_COMMAND} -E remove ${obj}.tmp
+		DEPENDS ${lib}
+		COMMENT "Prelinking ${lib} for static linking"
+		VERBATIM)
+	target_sources(yquake2_mos PRIVATE ${obj})
+endfunction()
+
+yq2_link_static_module(game GetGameAPI)
+yq2_link_static_module(ref_gl1 GetRefAPI_gl1)
+yq2_link_static_module(ref_soft GetRefAPI_soft)
+
 if(${GLES1_RENDERER})
 
 # Build the GLES1 dynamic library
-add_library(ref_gles1 MODULE ${GL1-Source} ${Glad-GLES1-Source} ${GL1-Header} ${Glad-GLES1-Header} ${REF-Platform-Specific-Source})
+add_library(ref_gles1 STATIC ${GL1-Source} ${Glad-GLES1-Source} ${GL1-Header} ${Glad-GLES1-Header} ${REF-Platform-Specific-Source})
 set_target_properties(ref_gles1 PROPERTIES
 		PREFIX ""
 		#COMPILE_DEFINITIONS "YQ2_GL1_GLES=1"
 		LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 		RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
-		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
+#		SUFFIX ${CMAKE_SHARED_LIBRARY_SUFFIX}
 		)
 target_include_directories(ref_gles1 PRIVATE ${CMAKE_SOURCE_DIR}/src/client/refresh/gl1/glad-gles1/include)
 target_compile_definitions(ref_gles1 PRIVATE YQ2_GL1_GLES=1)

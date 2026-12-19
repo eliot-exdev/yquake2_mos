@@ -336,11 +336,11 @@ CL_Setenv_f(void)
 			Q_strlcat(buffer, " ", sizeof(buffer));
 		}
 
-		if (putenv(buffer))
-		{
-			Com_Printf("%s: putenv is failed: %s\n",
-				__func__, strerror(errno));
-		}
+		// if (putenv(buffer))
+		// {
+		// 	Com_Printf("%s: putenv is failed: %s\n",
+		// 		__func__, strerror(errno));
+		// }
 	}
 
 	else if (argc == 2)

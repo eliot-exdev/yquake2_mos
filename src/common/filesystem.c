@@ -1977,10 +1977,10 @@ static void FS_AddDirToRawPath (const char *rawdir, qboolean create, qboolean re
 	// Get the realpath.
 	if (!Sys_Realpath(rawdir, dir, sizeof(dir)))
 	{
-		if (required)
-		{
-			Com_Error(ERR_FATAL, "Couldn't add required directory %s to search path\n", rawdir);
-		}
+		// if (required)
+		// {
+		// 	Com_Error(ERR_FATAL, "Couldn't add required directory %s to search path\n", rawdir);
+		// }
 
 		return;
 	}
@@ -2086,7 +2086,7 @@ FS_InitFilesystem(void)
 	}
 	else if (strlen(datadir) == 0)
 	{
-		strcpy(datadir, ".");
+		strcpy(datadir, "");
 	}
 
 #ifdef _WIN32

@@ -1930,8 +1930,14 @@ RE_Draw_StretchRawColor(int x, int y, int w, int h, int cols, int rows,
 GetRefAPI
 ===============
 */
+#ifdef YQ2_STATIC_REF
+/* Linked into the executable, needs a unique name. */
+refexport_t
+GetRefAPI_soft(refimport_t imp)
+#else
 Q2_DLL_EXPORTED refexport_t
 GetRefAPI(refimport_t imp)
+#endif
 {
 	// struct for save refexport callbacks, copy of re struct from main file
 	// used different variable name for prevent confusion and cppcheck warnings

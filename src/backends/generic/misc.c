@@ -146,6 +146,7 @@ static void SetExecutablePath(char* exePath)
 #endif
 }
 
+#include <unistd.h>
 static qboolean
 Sys_GetCwd(char *buf, size_t size)
 {
@@ -185,7 +186,7 @@ const char *Sys_GetBinaryDir(void)
 	if (exeDir[0] == '\0') {
 		if (Sys_GetCwd(exeDir, sizeof(exeDir)) == false)
 		{
-			Q_strlcpy(exeDir, "./", sizeof(exeDir));
+			Q_strlcpy(exeDir, "PROGDIR:", sizeof(exeDir));
 		}
 		Com_Printf("Couldn't determine executable path. Using %s instead.\n", exeDir);
 	} else {

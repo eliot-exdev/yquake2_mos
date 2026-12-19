@@ -29,7 +29,9 @@
  #define _GNU_SOURCE
 #endif
 
+#ifndef __MORPHOS__
 #include <sys/mman.h>
+#endif
 #include <errno.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -49,6 +51,71 @@
 byte *membase;
 size_t maxhunksize;
 size_t curhunksize;
+
+#ifdef __MORPHOS__
+/*
+ * MorphOS has no usable mmap()/munmap() to reserve address
+ * space and give back the unused tail later. Use the heap:
+ * the block is zeroed (like anonymous mappings are) and never
+ * shrunk, since realloc() may move it and the hunk's contents
+ * are referenced by pointers.
+ */
+void *
+Hunk_Begin(int maxsize)
+{
+	/* plus 32 bytes for cacheline */
+	maxhunksize = maxsize + sizeof(size_t) + 32;
+	curhunksize = 0;
+
+	membase = calloc(1, maxhunksize + sizeof(size_t));
+
+	if (membase == NULL)
+	{
+		Sys_Error("unable to allocate %d bytes", maxsize);
+	}
+
+	*((size_t *)membase) = curhunksize;
+
+	return membase + sizeof(size_t);
+}
+
+void *
+Hunk_Alloc(int size)
+{
+	byte *buf;
+
+	/* round to cacheline */
+	size = (size + 31) & ~31;
+
+	if (curhunksize + size > maxhunksize)
+	{
+		Sys_Error("%s: overflow %d > %d",
+			__func__, curhunksize + size, maxhunksize);
+	}
+
+	buf = membase + sizeof(size_t) + curhunksize;
+	curhunksize += size;
+	return buf;
+}
+
+int
+Hunk_End(void)
+{
+	*((size_t *)membase) = curhunksize + sizeof(size_t);
+
+	return curhunksize;
+}
+
+void
+Hunk_Free(void *base)
+{
+	if (base)
+	{
+		/* free the start of the block, not what Hunk_Begin() returned */
+		free(((byte *)base) - sizeof(size_t));
+	}
+}
+#else
 
 void *
 Hunk_Begin(int maxsize)
@@ -171,4 +238,4 @@ Hunk_Free(void *base)
 		}
 	}
 }
-
+#endif /* __MORPHOS__ */

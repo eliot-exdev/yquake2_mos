@@ -439,50 +439,25 @@ void
 RDraw_StretchRaw(int x, int y, int w, int h, int cols, int rows, const byte *data, int bits)
 {
 	GLfloat tex[8];
-	float hscale = 1.0f;
-	int frac, fracstep;
-	int row;
 
 	R_Bind(0);
 
-	if (gl_config.npottextures || rows <= 256 || bits == 32)
+	if (gl_config.npottextures)
 	{
-		// X, X
-		tex[0] = 0;
-		tex[1] = 0;
-
-		// X, Y
-		tex[2] = 1;
-		tex[3] = 0;
-
-		// Y, X
-		tex[4] = 1;
-		tex[5] = 1;
-
-		// Y, Y
-		tex[6] = 0;
-		tex[7] = 1;
+		/* The frame is uploaded as is. */
+		tex[0] = 0; tex[1] = 0;
+		tex[2] = 1; tex[3] = 0;
+		tex[4] = 1; tex[5] = 1;
+		tex[6] = 0; tex[7] = 1;
 	}
 	else
 	{
-		// Scale params
-		hscale = rows / 256.0;
-
-		// X, X
-		tex[0] = 1.0 / 512.0;
-		tex[1] = 1.0 / 512.0;
-
-		// X, Y
-		tex[2] = 511.0 / 512.0;
-		tex[3] = 1.0 / 512.0;
-
-		// Y, X
-		tex[4] = 511.0 / 512.0;
-		tex[5] = rows * hscale / 256 - 1.0 / 512.0;
-
-		// Y, Y
-		tex[6] = 1.0 / 512.0;
-		tex[7] = rows * hscale / 256 - 1.0 / 512.0;
+		/* The frame is resampled into 256x256, skip the
+		   outermost half texel to avoid bleeding edges. */
+		tex[0] = 1.0 / 512.0;   tex[1] = 1.0 / 512.0;
+		tex[2] = 511.0 / 512.0; tex[3] = 1.0 / 512.0;
+		tex[4] = 511.0 / 512.0; tex[5] = 511.0 / 512.0;
+		tex[6] = 1.0 / 512.0;   tex[7] = 511.0 / 512.0;
 	}
 
 	GLfloat vtx[] = {
@@ -492,125 +467,89 @@ RDraw_StretchRaw(int x, int y, int w, int h, int cols, int rows, const byte *dat
 			x, y + h
 	};
 
-	if (!gl_config.palettedtexture || bits == 32)
+	if (gl_config.npottextures && bits == 32)
+	{
+		glTexImage2D(GL_TEXTURE_2D, 0, gl_tex_solid_format,
+				cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+				data);
+	}
+	else if (gl_config.npottextures && !gl_config.palettedtexture)
 	{
 		/* .. because now if non-power-of-2 textures are supported, we just load
 		 * the data into a texture in the original format, without skipping any
 		 * pixels to fit into a 256x256 texture.
 		 * This causes text in videos (which are 320x240) to not look broken anymore.
 		 */
-		if (bits == 32)
-		{
-			glTexImage2D(GL_TEXTURE_2D, 0, gl_tex_solid_format,
-					cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-					data);
-		}
-		else if (gl_config.npottextures || rows <= 256)
-		{
-			unsigned image32[320*240]; /* was 256 * 256, but we want a bit more space */
-			unsigned* img = image32;
-			size_t i;
-
-			if (cols * rows > 320 * 240)
-			{
-				size_t img_size = (size_t)cols * rows * 4;
-
-				/* in case there is a bigger video after all,
-				 * malloc enough space to hold the frame */
-				img = (unsigned*)malloc(img_size);
-
-				YQ2_COM_CHECK_OOM(img, "malloc()", img_size)
-				if (!img)
-				{
-					/* unaware about YQ2_ATTR_NORETURN_FUNCPTR? */
-					return;
-				}
-			}
-
-			for (i = 0; i < rows; ++i)
-			{
-				size_t j, rowOffset = i * cols;
-
-				for (j = 0; j < cols; ++j)
-				{
-					byte palIdx = data[rowOffset+j];
-					img[rowOffset+j] = r_rawpalette[palIdx];
-				}
-			}
-
-			glTexImage2D(GL_TEXTURE_2D, 0, gl_tex_solid_format,
-								cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-								img);
-
-			if (img != image32)
-			{
-				free(img);
-			}
-		}
-		else
-		{
-			static unsigned int image32[320 * 240];
-			int trows = 256;
-			size_t i;
-
-			for (i = 0; i < trows; i++)
-			{
-				const byte *source;
-				unsigned *dest;
-				size_t j;
-
-				row = (int)(i * hscale);
-
-				if (row > rows)
-				{
-					break;
-				}
-
-				source = data + cols * row;
-				dest = &image32[i * 256];
-				fracstep = cols * 0x10000 / 256;
-				frac = fracstep >> 1;
-
-				for (j = 0; j < 256; j++)
-				{
-					dest[j] = r_rawpalette[source[frac >> 16]];
-					frac += fracstep;
-				}
-			}
-
-			glTexImage2D(GL_TEXTURE_2D, 0, gl_tex_solid_format,
-					256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-					image32);
-		}
-	}
-	else
-	{
-		static byte image8[256 * 256];
-		int trows = 256;
+		size_t img_size = (size_t)cols * rows * 4;
+		unsigned *img = (unsigned *)malloc(img_size);
 		size_t i;
 
-		for (i = 0; i < trows; i++)
+		YQ2_COM_CHECK_OOM(img, "malloc()", img_size)
+		if (!img)
 		{
-			const byte *source;
-			byte *dest;
-			size_t j;
+			/* unaware about YQ2_ATTR_NORETURN_FUNCPTR? */
+			return;
+		}
 
-			row = (int)(i * hscale);
+		for (i = 0; i < (size_t)cols * rows; i++)
+		{
+			img[i] = r_rawpalette[data[i]];
+		}
 
-			if (row > rows)
-			{
-				break;
-			}
+		glTexImage2D(GL_TEXTURE_2D, 0, gl_tex_solid_format,
+				cols, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+				img);
 
-			source = data + cols * row;
-			dest = &image8[i * 256];
-			fracstep = cols * 0x10000 / 256;
-			frac = fracstep >> 1;
+		free(img);
+	}
+	else if (bits == 32 || !gl_config.palettedtexture)
+	{
+		/* No NPOT textures: Resample into a power of two
+		   texture. Uploading the frame in its original
+		   size (e.g. 320x240) isn't allowed and crashes
+		   some drivers (e.g. TinyGL on MorphOS). */
+		static unsigned image32[256 * 256];
+		const unsigned *data32 = (const unsigned *)data;
+		size_t i, j;
+
+		for (i = 0; i < 256; i++)
+		{
+			size_t row = i * rows / 256;
+			unsigned *dest = &image32[i * 256];
 
 			for (j = 0; j < 256; j++)
 			{
-				dest[j] = source[frac >> 16];
-				frac += fracstep;
+				size_t col = j * cols / 256;
+
+				if (bits == 32)
+				{
+					dest[j] = data32[row * cols + col];
+				}
+				else
+				{
+					dest[j] = r_rawpalette[data[row * cols + col]];
+				}
+			}
+		}
+
+		glTexImage2D(GL_TEXTURE_2D, 0, gl_tex_solid_format,
+				256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+				image32);
+	}
+	else
+	{
+		/* Paletted textures are always power of two. */
+		static byte image8[256 * 256];
+		size_t i, j;
+
+		for (i = 0; i < 256; i++)
+		{
+			size_t row = i * rows / 256;
+			byte *dest = &image8[i * 256];
+
+			for (j = 0; j < 256; j++)
+			{
+				dest[j] = data[row * cols + j * cols / 256];
 			}
 		}
 

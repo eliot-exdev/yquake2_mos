@@ -305,6 +305,52 @@ const char* lib_ext = "dll";
 const char* lib_ext = "so";
 #endif
 
+#ifdef YQ2_STATIC_REF
+/*
+ * Renderers linked statically into the executable. Each one
+ * provides its own uniquely named GetRefAPI() entry point.
+ */
+refexport_t GetRefAPI_gl1(refimport_t imp);
+refexport_t GetRefAPI_soft(refimport_t imp);
+
+typedef struct
+{
+	const char *name;
+	GetRefAPI_t GetRefAPI;
+} static_ref_t;
+
+static const static_ref_t static_refs[] = {
+	{"gl1", GetRefAPI_gl1},
+	{"soft", GetRefAPI_soft},
+};
+
+/*
+ * Returns the entry point of a statically linked renderer
+ * or NULL if there's no renderer with that name.
+ */
+static GetRefAPI_t
+VID_GetStaticRenderer(const char *renderer)
+{
+	for (int i = 0; i < ARRLEN(static_refs); i++)
+	{
+		if (strcmp(renderer, static_refs[i].name) == 0)
+		{
+			return static_refs[i].GetRefAPI;
+		}
+	}
+
+	return NULL;
+}
+
+/*
+ * Checks if a renderer is linked into the executable.
+ */
+qboolean
+VID_HasRenderer(const char *renderer)
+{
+	return VID_GetStaticRenderer(renderer) != NULL;
+}
+#else
 /*
  * Returns platform specific path to a renderer lib.
  */
@@ -330,6 +376,7 @@ VID_HasRenderer(const char *renderer)
 
 	return false;
 }
+#endif
 
 /*
  * Called by the renderer to request a restart.
@@ -386,7 +433,9 @@ VID_LoadRenderer(void)
 	GetRefAPI_t	GetRefAPI;
 
 	char reflib_name[64] = {0};
+#ifndef YQ2_STATIC_REF
 	char reflib_path[MAX_OSPATH] = {0};
+#endif
 
 	// If the refresher is already active we need
 	// to shut it down before loading a new one
@@ -395,6 +444,21 @@ VID_LoadRenderer(void)
 	// Log what we're doing.
 	Com_Printf("----- refresher initialization -----\n");
 
+#ifdef YQ2_STATIC_REF
+	snprintf(reflib_name, sizeof(reflib_name), "ref_%s", vid_renderer->string);
+	Com_Printf("Using static renderer: %s\n", reflib_name);
+
+	// Look up the requested renderer. It's up
+	// to the caller to recover if it's missing.
+	GetRefAPI = VID_GetStaticRenderer(vid_renderer->string);
+
+	if (GetRefAPI == NULL)
+	{
+		Com_Printf("Renderer %s is not linked into this build!\n", reflib_name);
+
+		return false;
+	}
+#else
 	snprintf(reflib_name, sizeof(reflib_name), "ref_%s.%s", vid_renderer->string, lib_ext);
 	VID_GetRendererLibPath(vid_renderer->string, reflib_path, sizeof(reflib_path));
 	Com_Printf("Loading library: %s\n", reflib_name);
@@ -418,6 +482,7 @@ VID_LoadRenderer(void)
 
 		return false;
 	}
+#endif
 
 	// Fill in the struct exported to the renderer.
 	// FIXME: Do we really need all these?

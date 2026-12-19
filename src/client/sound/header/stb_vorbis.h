@@ -88,6 +88,8 @@
 extern "C" {
 #endif
 
+#include <alloca.h>
+
 ///////////   THREAD SAFETY
 
 // Individual stb_vorbis* handles are not thread-safe; you cannot decode from

@@ -273,9 +273,9 @@ int RI_InitContext(void* win)
 	const char* glver = (char *)glGetString(GL_VERSION);
 	sscanf(glver, "%d.%d", &gl_config.major_version, &gl_config.minor_version);
 
-	if (gl_config.major_version < 1 || (gl_config.major_version == 1 && gl_config.minor_version < 4))
+	if (gl_config.major_version < 1 || (gl_config.major_version == 1 && gl_config.minor_version < GL1_MIN_MINOR_VERSION))
 	{
-		Com_Printf("%s: Got an OpenGL version %d.%d context - need (at least) 1.4!\n", __func__, gl_config.major_version, gl_config.minor_version);
+		Com_Printf("%s: Got an OpenGL version %d.%d context - need (at least) 1.%d!\n", __func__, gl_config.major_version, gl_config.minor_version, GL1_MIN_MINOR_VERSION);
 
 		return false;
 	}
