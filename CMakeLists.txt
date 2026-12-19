@@ -757,15 +757,15 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
 	add_executable(quake2 WIN32 ${Wrapper-Source})
 	set_target_properties(quake2 PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release)
 else()
-	add_executable(yquake2_mos ${Client-Source} ${Client-SDL-Source} ${Client-Header}
+	add_executable(yquake2 ${Client-Source} ${Client-SDL-Source} ${Client-Header}
 			${Platform-Specific-Source} ${Backends-Generic-Source})
-	set_target_properties(yquake2_mos PROPERTIES
+	set_target_properties(yquake2 PROPERTIES
 			RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 			)
-	target_link_libraries(yquake2_mos ${yquake2LinkerFlags} ${yquake2ClientLinkerFlags}
+	target_link_libraries(yquake2 ${yquake2LinkerFlags} ${yquake2ClientLinkerFlags}
 		${yquake2SDLLinkerFlags} ${yquake2ZLibLinkerFlags} GL)
-	target_compile_options(yquake2_mos PRIVATE -Wno-incompatible-pointer-types)
-	target_compile_definitions(yquake2_mos PRIVATE YQ2_STATIC_REF YQ2_STATIC_GAME)
+	target_compile_options(yquake2 PRIVATE -Wno-incompatible-pointer-types)
+	target_compile_definitions(yquake2 PRIVATE YQ2_STATIC_REF YQ2_STATIC_GAME)
 #	target_link_options(quake2_mos PRIVATE -Wl,--export-dynamic)
 	if(SDL3_SUPPORT)
 		target_link_libraries(quake2 SDL3::SDL3)
@@ -892,7 +892,7 @@ endif()
 
 endif()
 
-# Link the game and the renderers statically into yquake2_mos. Each archive
+# Link the game and the renderers statically into yquake2. Each archive
 # is prelinked into a single relocatable object and every symbol except its
 # entry point is made local. This mimics the isolation of a shared library:
 # the private copies of shared code (stb, files/*.c, shared.c, ...) can't
@@ -907,7 +907,7 @@ function(yq2_link_static_module lib entry)
 		DEPENDS ${lib}
 		COMMENT "Prelinking ${lib} for static linking"
 		VERBATIM)
-	target_sources(yquake2_mos PRIVATE ${obj})
+	target_sources(yquake2 PRIVATE ${obj})
 endfunction()
 
 yq2_link_static_module(game GetGameAPI)
