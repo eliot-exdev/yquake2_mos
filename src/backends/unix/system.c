@@ -541,9 +541,36 @@ Sys_GetGameAPI(void *parms)
 
 /* ================================================================ */
 
+#ifdef __MORPHOS__
+/* AmigaDOS doesn't like trailing slashes on directory
+   names ("foo/" means "foo" followed by "parent dir").
+   Strip them, but never strip the volume part ("Work:"). */
+static const char *
+Sys_StripTrailingSlash(const char *path, char *buf, size_t size)
+{
+	size_t len;
+
+	Q_strlcpy(buf, path, size);
+	len = strlen(buf);
+
+	while (len > 0 && buf[len - 1] == '/' &&
+		(len < 2 || (buf[len - 2] != ':' && buf[len - 2] != '/')))
+	{
+		buf[--len] = '\0';
+	}
+
+	return buf;
+}
+#endif
+
 void
 Sys_Mkdir(const char *path)
 {
+#ifdef __MORPHOS__
+	char buf[MAX_OSPATH];
+	path = Sys_StripTrailingSlash(path, buf, sizeof(buf));
+#endif
+
 	if (!Sys_IsDir(path))
 	{
 		if (mkdir(path, 0755) != 0)
@@ -557,6 +584,11 @@ qboolean
 Sys_IsDir(const char *path)
 {
 	struct stat sb;
+
+#ifdef __MORPHOS__
+	char buf[MAX_OSPATH];
+	path = Sys_StripTrailingSlash(path, buf, sizeof(buf));
+#endif
 
 	if (stat(path, &sb) != -1)
 	{
@@ -592,6 +624,19 @@ Sys_GetHomeDir()
 
 	if (!dir[0])
 	{
+#ifdef __MORPHOS__
+		/* $HOME on MorphOS is a Unix style path that usually
+		   doesn't map to an existing AmigaDOS directory. Keep
+		   the config / savegames next to the executable. */
+		if (user_cfgdir) {
+			Com_sprintf(dir, MAX_OSPATH, "PROGDIR:%s/", cfgdir);
+		} else {
+			Com_sprintf(dir, MAX_OSPATH, "PROGDIR:%s/", CFGDIRNAME_SHORT);
+		}
+
+		Sys_Mkdir(dir);
+		return dir;
+#else
 		const char* home = getenv("HOME");
 
 		if (!home) {
@@ -628,7 +673,7 @@ Sys_GetHomeDir()
 #else // HAIKU
 		Com_sprintf(dir, MAX_OSPATH, "%s/config/settings/%s/", home, cfgdir);
 #endif
-
+#endif // __MORPHOS__
 	}
 
 	Sys_Mkdir(dir);
