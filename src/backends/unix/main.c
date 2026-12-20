@@ -46,7 +46,7 @@ void setCustomCfgDir(const char* dir);
 #include <errno.h>
 #include <proto/dos.h>
 
-#define VERSION "yquake2_mos " YQ2VERSION " (18.12.2026)"
+#define VERSION "yquake2_mos " YQ2VERSION " (20.12.2026)"
 unsigned char versiontag[] = "\0$VER: " VERSION;
 
 /* Minimum stack size, the startup code enlarges the stack if
@@ -161,6 +161,10 @@ main(int argc, char **argv)
 		}
 	}
 
+	/* MorphOS is a single-user system without real UIDs; the
+	   POSIX getuid()/geteuid() stubs always return 0, so these
+	   checks are meaningless there. */
+#ifndef __MORPHOS__
 #ifndef __HAIKU__
 	/* Prevent running Quake II as root. Only very mad
 	   minded or stupid people even think about it. :) */
@@ -184,6 +188,7 @@ main(int argc, char **argv)
 
 		return 1;
 	}
+#endif /* __MORPHOS__ */
 
 	// enforce C locale
 	// setenv("LC_ALL", "C", 1);
