@@ -23,5 +23,8 @@ any mods.
 
 # Changelog
 
+- 8.80.1 2026-12-20
+ - removed check for root rights on MorphOS
+
 - 8.80 2026-12-19
  - initial port for MorphOS based on Yamagi Quake II version 8.80
