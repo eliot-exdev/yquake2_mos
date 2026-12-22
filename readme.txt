@@ -3,7 +3,7 @@ Author:       col lawrence gmail com (Yamagi, Szilard Biro)
 Uploader:     eliot@exdev.de (Andre Geisler)
 Porter:       eliot@exdev.de (Andre Geisler)
 Type:         game/shoot
-Version:      8.80
+Version:      8.80.1
 Architecture: ppc-morphos
 Distribution: Aminet
 URL:          https://github.com/eliot-exdev/yquake2_mos.git
