@@ -46,7 +46,7 @@ void setCustomCfgDir(const char* dir);
 #include <errno.h>
 #include <proto/dos.h>
 
-#define VERSION "yquake2_mos " YQ2VERSION " (20.12.2026)"
+#define VERSION "yquake2 " YQ2VERSION " (20.12.2026)"
 unsigned char versiontag[] = "\0$VER: " VERSION;
 
 /* Minimum stack size, the startup code enlarges the stack if
